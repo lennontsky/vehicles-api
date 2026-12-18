@@ -127,9 +127,9 @@
                 <artifactId>flyway-maven-plugin</artifactId>
                 <version>6.5.5</version>
                 <configuration>
-                    <url>jdbc:mysql://localhost:3306/vehicles_api</url>
-                    <user>root</user>
-                    <password>MySQL_P4sSw0rD</password>
+                    <url>${env.DB_URL}</url>
+                    <user>${env.DB_USER}</user>
+                    <password>${env.DB_PASSWORD}</password>
                 </configuration>
             </plugin>
 
