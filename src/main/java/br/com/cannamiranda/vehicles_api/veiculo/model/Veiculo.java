@@ -1,6 +1,5 @@
 package br.com.cannamiranda.vehicles_api.veiculo.model;
 
-import br.com.cannamiranda.vehicles_api.veiculo.service.ConversorMoedaService;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import lombok.*;
@@ -46,30 +45,10 @@ public class Veiculo {
         this.ano = dadosVeiculo.ano();
         this.kilometragem = dadosVeiculo.kilometragem();
         this.tipo = dadosVeiculo.tipo();
+        this.preco = dadosVeiculo.preco();
         this.moeda = dadosVeiculo.moeda();
-        this.ativo = true;
-
-        //TODO: Issue #8 Refactor - A lógica abaixo seria interessanter de mover pra outro lugar, talvez um service...
-        if (precisaAtualizarCotacaoDoPreco()) {
-            ConversorMoedaService service = new ConversorMoedaService();
-            double cotacao = service.obtemCotacaoDoDolar();
-            this.preco = dadosVeiculo.preco() * cotacao;
-            this.moeda = "USD";
-        } else {
-            this.preco = dadosVeiculo.preco();
-            this.moeda = dadosVeiculo.moeda();
-        }
-
-    }
-
-
-    private Double obtemCotacaoDolar() {
-
-        ConversorMoedaService service = new ConversorMoedaService();
-        this.moeda = "USD";
-        return service.obtemCotacaoDoDolar();
-
-
+        this.ativo = dadosVeiculo.ativo() != null ? dadosVeiculo.ativo() : true;
+        this.ultimaAtualizacao = dadosVeiculo.ultimaAtualizacaoPreco();
     }
 
 
@@ -90,45 +69,42 @@ public class Veiculo {
     }
 
 
-    public Veiculo atualizarInformacoesParciais(Veiculo dadosParciais, Veiculo veiculoDb) {
+    public Veiculo atualizarInformacoesParciais(Veiculo dadosParciais, Veiculo veiculoDb, Double cotacaoDolar) {
 
         Veiculo veiculoAtualizado = new Veiculo();
-        ConversorMoedaService service = new ConversorMoedaService();
 
-        //atualiza preco e cotacao se necessario
-        if(dadosParciais.precisaAtualizarCotacaoDoPreco()){
-            double vlrDolar = service.obtemCotacaoDoDolar();
+        // Update price and currency conversion when required
+        if (dadosParciais.precisaAtualizarCotacaoDoPreco() && cotacaoDolar != null && dadosParciais.getPreco() != null) {
             log.debug("Updating vehicle price using exchange rate for id={}", veiculoDb.getId());
 
-            veiculoAtualizado.setPreco(dadosParciais.getPreco() * vlrDolar);
+            veiculoAtualizado.setPreco(dadosParciais.getPreco() * cotacaoDolar);
             veiculoAtualizado.setMoeda("USD");
             veiculoAtualizado.setUltimaAtualizacao(LocalDateTime.now());
             log.debug("Updated vehicle price for id={} in currency={}", veiculoDb.getId(), veiculoAtualizado.getMoeda());
 
         } else {
             log.debug("Updating vehicle price without currency conversion for id={}", veiculoDb.getId());
-            veiculoAtualizado.setPreco(dadosParciais.getPreco());
-            veiculoAtualizado.setMoeda(dadosParciais.getMoeda());
+            veiculoAtualizado.setPreco(dadosParciais.getPreco() != null ? dadosParciais.getPreco() : veiculoDb.getPreco());
+            veiculoAtualizado.setMoeda(dadosParciais.getMoeda() != null ? dadosParciais.getMoeda() : veiculoDb.getMoeda());
+            veiculoAtualizado.setUltimaAtualizacao(veiculoDb.getUltimaAtualizacao());
         }
 
 
         if (dadosParciais.kilometragem != veiculoDb.kilometragem) {
-            veiculoAtualizado.setKilometragem(
-                    dadosParciais.kilometragem
-            );
+            veiculoAtualizado.setKilometragem(dadosParciais.kilometragem);
             log.debug("Updating vehicle mileage for id={}", veiculoDb.getId());
+        } else {
+            veiculoAtualizado.setKilometragem(veiculoDb.getKilometragem());
         }
 
-        if (dadosParciais.getAtivo()) {
-                log.debug("Updating vehicle active status for id={} to={}", veiculoDb.getId(), true);
-                veiculoAtualizado.setAtivo(true);
-        }
-        else {
-                log.debug("Updating vehicle active status for id={} to={}", veiculoDb.getId(), false);
-                veiculoAtualizado.setAtivo(false);
+        if (dadosParciais.getAtivo() != null) {
+            log.debug("Updating vehicle active status for id={} to={}", veiculoDb.getId(), dadosParciais.getAtivo());
+            veiculoAtualizado.setAtivo(dadosParciais.getAtivo());
+        } else {
+            veiculoAtualizado.setAtivo(veiculoDb.getAtivo());
         }
 
-        //campos que nao podem ser alterados
+        // Fields that cannot be altered via PATCH
         veiculoAtualizado.setId(veiculoDb.getId());
         veiculoAtualizado.setPlaca(veiculoDb.getPlaca());
         veiculoAtualizado.setChassi(veiculoDb.getChassi());

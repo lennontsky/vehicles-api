@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -95,38 +96,33 @@ class VeiculosControllerTest {
     }
 
     @Test
-    void adicionarVeiculo_constroiUriEDelegatesToProcessor() {
+    void adicionarVeiculo_constroiUriComIdGeradoEDelegatesToProcessor() {
         DadosVeiculo dados = mock(DadosVeiculo.class);
-        when(dados.placa()).thenReturn("ABC1A23");
-
-        URI expectedUri = URI.create("/veiculos/ABC1A23");
-        Veiculo created = sampleVeiculo;
-        ResponseEntity<Veiculo> expected = ResponseEntity.created(expectedUri).body(created);
-
-        ArgumentCaptor<URI> uriCaptor = ArgumentCaptor.forClass(URI.class);
-        when(processor.adicionarVeiculo(eq(dados), any(URI.class))).thenReturn(expected);
+        when(sampleVeiculo.getId()).thenReturn(42L);
+        when(processor.adicionarVeiculo(dados)).thenReturn(sampleVeiculo);
 
         ResponseEntity<Veiculo> resp = controller.adicionarVeiculo(dados, UriComponentsBuilder.newInstance());
 
-        assertSame(expected, resp);
-        verify(processor).adicionarVeiculo(eq(dados), uriCaptor.capture());
-        URI passed = uriCaptor.getValue();
-        assertNotNull(passed);
-        assertTrue(passed.toString().endsWith("/ABC1A23"));
+        assertEquals(HttpStatus.CREATED, resp.getStatusCode());
+        assertSame(sampleVeiculo, resp.getBody());
+        assertNotNull(resp.getHeaders().getLocation());
+        assertEquals("/veiculos/42", resp.getHeaders().getLocation().toString());
+        verify(processor).adicionarVeiculo(dados);
     }
 
     @Test
-    void atualizarVeiculoCompletamente_delegatesToProcessor() {
+    void atualizarVeiculoCompletamente_delegatesComPathIdParaProcessor() {
+        Long id = 10L;
         Veiculo toUpdate = sampleVeiculo;
         Veiculo updated = sampleVeiculo;
         ResponseEntity<Veiculo> expected = ResponseEntity.ok(updated);
 
-        when(processor.atualizarVeiculoCompleto(toUpdate)).thenReturn(expected);
+        when(processor.atualizarVeiculoCompleto(id, toUpdate)).thenReturn(expected);
 
-        ResponseEntity<Veiculo> resp = controller.atualizarVeiculoCompletamente(toUpdate);
+        ResponseEntity<Veiculo> resp = controller.atualizarVeiculoCompletamente(id, toUpdate);
 
         assertSame(expected, resp);
-        verify(processor).atualizarVeiculoCompleto(toUpdate);
+        verify(processor).atualizarVeiculoCompleto(id, toUpdate);
     }
 
     @Test
