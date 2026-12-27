@@ -16,9 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import java.net.URI;
 import java.time.LocalDateTime;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -65,46 +63,39 @@ public class VeiculoProcessor {
 
     }
 
-    public ResponseEntity<Veiculo> atualizarVeiculoCompleto(@Valid Veiculo veiculo) {
+    public ResponseEntity<Veiculo> atualizarVeiculoCompleto(Long id, @Valid Veiculo veiculo) {
 
-        Veiculo veiculoDB = buscarVeiculoNoBanco(veiculo.getId());
+        buscarVeiculoNoBanco(id);
+        veiculo.setId(id);
 
-        if (veiculoDB == null) {
-            log.warn("Vehicle not found for full update: id={}", veiculo.getId());
-            return ResponseEntity.notFound().build();
+        if (veiculo.precisaAtualizarCotacaoDoPreco()) {
+            Double valorEmDolar = conversorMoedaService.obtemCotacaoDoDolar() * veiculo.getPreco();
+            veiculo.setPreco(valorEmDolar);
+            veiculo.setMoeda("USD");
+            veiculo.setUltimaAtualizacao(LocalDateTime.now());
         }
-        else {
-            if (veiculo.precisaAtualizarCotacaoDoPreco()){
-                Double valorEmDolar = conversorMoedaService.obtemCotacaoDoDolar() * veiculo.getPreco();
-                veiculo.setPreco(valorEmDolar);
-                veiculo.setMoeda("USD");
-                veiculo.setUltimaAtualizacao(LocalDateTime.now());
-            }
 
-            log.info("Updating vehicle in database: id={}", veiculo.getId());
-            repository.save(veiculo);
-
-            return ResponseEntity.ok(veiculo);
-        }
+        log.info("Updating vehicle in database: id={}", id);
+        return ResponseEntity.ok(repository.save(veiculo));
 
     }
 
-    public ResponseEntity<Veiculo> adicionarVeiculo(@Valid DadosVeiculo dadosVeiculo, URI uri) {
+    public Veiculo adicionarVeiculo(@Valid DadosVeiculo dadosVeiculo) {
 
-            //TODO: Issue #8 Essa implementação ficaria melhor em uma camada de serviço, mas por simplicidade está aqui.
-            var veiculo = repository.findByPlaca(dadosVeiculo.placa());
-            if (veiculo != null) {
-                throw new PlacaRepetidaException(dadosVeiculo.placa());
-            }
-            else {
-                var novoVeiculo = new Veiculo(dadosVeiculo);
+        var veiculoExistente = repository.findByPlaca(dadosVeiculo.placa());
+        if (veiculoExistente != null) {
+            throw new PlacaRepetidaException(dadosVeiculo.placa());
+        }
 
-                Double valorEmDolar = conversorMoedaService.obtemCotacaoDoDolar() * dadosVeiculo.preco();
-                novoVeiculo.setPreco(valorEmDolar);
+        var novoVeiculo = new Veiculo(dadosVeiculo);
+        if (novoVeiculo.precisaAtualizarCotacaoDoPreco()) {
+            Double valorEmDolar = conversorMoedaService.obtemCotacaoDoDolar() * dadosVeiculo.preco();
+            novoVeiculo.setPreco(valorEmDolar);
+            novoVeiculo.setMoeda("USD");
+            novoVeiculo.setUltimaAtualizacao(LocalDateTime.now());
+        }
 
-                repository.save(novoVeiculo);
-                return ResponseEntity.created(uri).body(novoVeiculo);
-            }
+        return repository.save(novoVeiculo);
 
     }
 
@@ -142,12 +133,12 @@ public class VeiculoProcessor {
     public ResponseEntity<Veiculo> atualizarVeiculoParcial(@Valid Veiculo dadosParciais) {
 
         Veiculo veiculoDB = buscarVeiculoNoBanco(dadosParciais.getId());
+        Double cotacao = dadosParciais.precisaAtualizarCotacaoDoPreco()
+                ? conversorMoedaService.obtemCotacaoDoDolar()
+                : null;
 
-        //2. comparar dados recebidos com dados do db
-        //3. atualizar apenas os campos permitidos (kilometragem, ativo, preco e moeda)
-        Veiculo veiculoAtualizado = veiculoDB.atualizarInformacoesParciais(dadosParciais, veiculoDB);
+        Veiculo veiculoAtualizado = veiculoDB.atualizarInformacoesParciais(dadosParciais, veiculoDB, cotacao);
 
-        //4. salvar veiculo atualizado no db
         repository.save(veiculoAtualizado);
         return ResponseEntity.ok(veiculoAtualizado);
 

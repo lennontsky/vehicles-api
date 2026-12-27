@@ -8,8 +8,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 @OpenAPIDefinition(info = @Info(
         title = "Vehicles API",
-        version = "0.1",
-        description = "API para teste técnico da Tinnova")
+        version = "1.0.0",
+        description = "Resilient REST API for vehicle management with real-time USD currency conversion and fallback.")
 )
 public class VehiclesApiApplication {
 	public static void main(String[] args) {

@@ -1,149 +1,152 @@
 package br.com.cannamiranda.vehicles_api.veiculo.processor;
-import br.com.cannamiranda.vehicles_api.veiculo.controller.VeiculosController;
-import br.com.cannamiranda.vehicles_api.veiculo.model.RelatorioMarcas;
-import br.com.cannamiranda.vehicles_api.veiculo.model.Veiculo;
+
+import br.com.cannamiranda.vehicles_api.exceptions.PlacaRepetidaException;
+import br.com.cannamiranda.vehicles_api.exceptions.VeiculoInexistente;
 import br.com.cannamiranda.vehicles_api.veiculo.model.DadosVeiculo;
-import br.com.cannamiranda.vehicles_api.veiculo.processor.VeiculoProcessor;
+import br.com.cannamiranda.vehicles_api.veiculo.model.RelatorioMarcas;
+import br.com.cannamiranda.vehicles_api.veiculo.model.TipoVeiculo;
+import br.com.cannamiranda.vehicles_api.veiculo.model.Veiculo;
 import br.com.cannamiranda.vehicles_api.veiculo.repository.VeiculoRepository;
-import org.junit.jupiter.api.BeforeEach;
+import br.com.cannamiranda.vehicles_api.veiculo.service.ConversorMoedaService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.*;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.util.UriComponentsBuilder;
 
-import java.net.URI;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class VeiculosProcessorTest {
+class VeiculoProcessorTest {
 
     @InjectMocks
-    private VeiculosController controller;
-
-    @Mock
     private VeiculoProcessor processor;
 
     @Mock
     private VeiculoRepository repository;
 
-    private Veiculo sampleVeiculo;
+    @Mock
+    private ConversorMoedaService conversorMoedaService;
 
-    @BeforeEach
-    void setUp() {
-        sampleVeiculo = mock(Veiculo.class);
-    }
-
-    @Test
-    void consultaTodosVeiculos_devePassarFiltrosParaProcessor() {
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<List<Veiculo>> page = new PageImpl<>(List.of(List.of(sampleVeiculo)));
-        ResponseEntity<Page<List<Veiculo>>> expected = ResponseEntity.ok(page);
-
-        when(processor.buscarVeiculos(eq(pageable), anyMap())).thenReturn(expected);
-
-        ResponseEntity<Page<List<Veiculo>>> resp = controller.consultaTodosVeiculos(
-                pageable, "1000", "20000"
+    private DadosVeiculo sampleDadosVeiculo(String moeda) {
+        return new DadosVeiculo(
+                "ABC1D23",
+                "9BWZZZ377VT004251",
+                "Civic",
+                "Honda",
+                2024,
+                15000,
+                TipoVeiculo.CARRO,
+                10000.0,
+                true,
+                null,
+                moeda
         );
+    }
 
-        assertSame(expected, resp);
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(processor, times(1)).buscarVeiculos(eq(pageable), captor.capture());
-        Map<String, String> filtros = captor.getValue();
-        assertEquals("1000", filtros.get("valorMinimo"));
-        assertEquals("20000", filtros.get("valorMaximo"));
+    private Veiculo sampleVeiculo(Long id, String moeda) {
+        Veiculo v = new Veiculo(sampleDadosVeiculo(moeda));
+        v.setId(id);
+        return v;
     }
 
     @Test
-    void consultaTodosVeiculos_semFiltros_devePassarMapaVazio() {
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<List<Veiculo>> page = new PageImpl<>(List.of(List.of(sampleVeiculo)));
-        ResponseEntity<Page<List<Veiculo>>> expected = ResponseEntity.ok(page);
+    void buscarVeiculoPorId_retornaOkQuandoExiste() {
+        Veiculo veiculo = sampleVeiculo(1L, "USD");
+        when(repository.findById(1L)).thenReturn(Optional.of(veiculo));
 
-        when(processor.buscarVeiculos(eq(pageable), anyMap())).thenReturn(expected);
+        ResponseEntity<Veiculo> resp = processor.buscarVeiculoPorId(1L);
 
-        ResponseEntity<Page<List<Veiculo>>> resp = controller.consultaTodosVeiculos(
-                pageable, null, null
-        );
-
-        assertSame(expected, resp);
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(processor).buscarVeiculos(eq(pageable), captor.capture());
-        Map<String, String> filtros = captor.getValue();
-        assertTrue(filtros.isEmpty());
+        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        assertSame(veiculo, resp.getBody());
     }
 
     @Test
-    void detalhesVeiculo_delegatesToProcessor() {
-        Long id = 42L;
-        ResponseEntity<Veiculo> expected = ResponseEntity.ok(sampleVeiculo);
-        when(processor.buscarVeiculoPorId(id)).thenReturn(expected);
+    void buscarVeiculoPorId_lancaExcecaoQuandoNaoExiste() {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseEntity<Veiculo> resp = controller.detalhesVeiculo(id);
-
-        assertSame(expected, resp);
-        verify(processor).buscarVeiculoPorId(id);
-    }
-
-
-    @Test
-    void adicionarVeiculo_constroiUriEDelegatesToProcessor() {
-        DadosVeiculo dados = mock(DadosVeiculo.class);
-        when(dados.placa()).thenReturn("ABC1A23");
-
-        URI expectedUri = URI.create("/veiculos/ABC1A23");
-        Veiculo created = sampleVeiculo;
-        ResponseEntity<Veiculo> expected = ResponseEntity.created(expectedUri).body(created);
-
-        // aceitamos qualquer URI, mas capturamos para validar que placa foi usada no path
-        ArgumentCaptor<URI> uriCaptor = ArgumentCaptor.forClass(URI.class);
-        when(processor.adicionarVeiculo(eq(dados), any(URI.class))).thenReturn(expected);
-
-        ResponseEntity<Veiculo> resp = controller.adicionarVeiculo(dados, UriComponentsBuilder.newInstance());
-
-        assertSame(expected, resp);
-        verify(processor).adicionarVeiculo(eq(dados), uriCaptor.capture());
-        URI passed = uriCaptor.getValue();
-        assertNotNull(passed);
-        assertTrue(passed.toString().endsWith("/ABC1A23"));
+        assertThrows(VeiculoInexistente.class, () -> processor.buscarVeiculoPorId(99L));
     }
 
     @Test
-    void atualizarVeiculoCompletamente_delegatesToProcessor() {
-        Veiculo toUpdate = sampleVeiculo;
-        Veiculo updated = sampleVeiculo;
-        ResponseEntity<Veiculo> expected = ResponseEntity.ok(updated);
+    void adicionarVeiculo_convertePrecoESalvaQuandoMoedaNaoUsd() {
+        DadosVeiculo dados = sampleDadosVeiculo("BRL");
+        when(repository.findByPlaca("ABC1D23")).thenReturn(null);
+        when(conversorMoedaService.obtemCotacaoDoDolar()).thenReturn(0.2);
+        when(repository.save(any(Veiculo.class))).thenAnswer(inv -> {
+            Veiculo saved = inv.getArgument(0);
+            saved.setId(42L);
+            return saved;
+        });
 
-        when(processor.atualizarVeiculoCompleto(toUpdate)).thenReturn(expected);
+        Veiculo criado = processor.adicionarVeiculo(dados);
 
-        ResponseEntity<Veiculo> resp = controller.atualizarVeiculoCompletamente(toUpdate);
-
-        assertSame(expected, resp);
-        verify(processor).atualizarVeiculoCompleto(toUpdate);
+        assertEquals(42L, criado.getId());
+        assertEquals(2000.0, criado.getPreco());
+        assertEquals("USD", criado.getMoeda());
+        assertNotNull(criado.getUltimaAtualizacao());
+        verify(conversorMoedaService).obtemCotacaoDoDolar();
+        verify(repository).save(any(Veiculo.class));
     }
 
     @Test
-    void deletarVeiculo_delegatesToProcessor() {
-        Long id = 7L;
-        ResponseEntity<?> expected = ResponseEntity.noContent().build();
-        when(processor.desativarVeiculo(id)).thenReturn((ResponseEntity<Object>) expected);
+    void adicionarVeiculo_lancaExcecaoQuandoPlacaDuplicada() {
+        DadosVeiculo dados = sampleDadosVeiculo("USD");
+        when(repository.findByPlaca("ABC1D23")).thenReturn(sampleVeiculo(1L, "USD"));
 
-        ResponseEntity<?> resp = controller.deletarVeiculo(id);
+        assertThrows(PlacaRepetidaException.class, () -> processor.adicionarVeiculo(dados));
+        verify(repository, never()).save(any());
+    }
 
-        assertSame(expected, resp);
-        verify(processor).desativarVeiculo(id);
+    @Test
+    void atualizarVeiculoCompleto_aplicaIdDoPathESalva() {
+        Veiculo existente = sampleVeiculo(10L, "USD");
+        Veiculo payload = sampleVeiculo(999L, "USD");
+        when(repository.findById(10L)).thenReturn(Optional.of(existente));
+        when(repository.save(any(Veiculo.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ResponseEntity<Veiculo> resp = processor.atualizarVeiculoCompleto(10L, payload);
+
+        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        assertNotNull(resp.getBody());
+        assertEquals(10L, resp.getBody().getId());
+        verify(repository).save(payload);
+    }
+
+    @Test
+    void desativarVeiculo_fazSoftDeleteERetornaNoContent() {
+        Veiculo existente = sampleVeiculo(7L, "USD");
+        when(repository.findById(7L)).thenReturn(Optional.of(existente));
+
+        ResponseEntity<Object> resp = processor.desativarVeiculo(7L);
+
+        assertEquals(HttpStatus.NO_CONTENT, resp.getStatusCode());
+        assertFalse(existente.getAtivo());
+        verify(repository).save(existente);
+    }
+
+    @Test
+    void desativarVeiculo_lancaExcecaoQuandoNaoExiste() {
+        when(repository.findById(77L)).thenReturn(Optional.empty());
+
+        assertThrows(VeiculoInexistente.class, () -> processor.desativarVeiculo(77L));
+    }
+
+    @Test
+    void obterRelatorioVeiculosPorMarca_retornaListaOuNull() {
+        List<RelatorioMarcas> esperado = List.of(new RelatorioMarcas("Honda", 3L));
+        when(repository.relatorioDeVeiculosPorMarca()).thenReturn(esperado);
+
+        assertEquals(esperado, processor.obterRelatorioVeiculosPorMarca());
+
+        when(repository.relatorioDeVeiculosPorMarca()).thenReturn(List.of());
+        assertNull(processor.obterRelatorioVeiculosPorMarca());
     }
 }
