@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 
+@Slf4j
 @RestController
 @RequestMapping("/veiculos")
 
@@ -50,7 +52,7 @@ public class VeiculosController {
             if (ano != null) filtros.put("ano", ano);
         */
 
-        System.out.println("LOG: Filtros recebidos - " + filtros.toString());
+        log.debug("Received vehicle query filters: {}", filtros);
 
         return processor.buscarVeiculos(pageable, filtros);
     }

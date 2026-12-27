@@ -4,9 +4,11 @@ import br.com.cannamiranda.vehicles_api.veiculo.service.ConversorMoedaService;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import lombok.*;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 
+@Slf4j
 @Table(name = "veiculos")
 @Entity(name = "Veiculo")
 @Getter
@@ -96,15 +98,15 @@ public class Veiculo {
         //atualiza preco e cotacao se necessario
         if(dadosParciais.precisaAtualizarCotacaoDoPreco()){
             double vlrDolar = service.obtemCotacaoDoDolar();
-            System.out.println("LOG: Atualizando preço do veículo com base na cotação do dólar: " + vlrDolar);
+            log.debug("Updating vehicle price using exchange rate for id={}", veiculoDb.getId());
 
             veiculoAtualizado.setPreco(dadosParciais.getPreco() * vlrDolar);
             veiculoAtualizado.setMoeda("USD");
             veiculoAtualizado.setUltimaAtualizacao(LocalDateTime.now());
-            System.out.println("LOG: Preço atualizado para: " + veiculoAtualizado.getPreco() + " " + veiculoAtualizado.getMoeda());
+            log.debug("Updated vehicle price for id={} in currency={}", veiculoDb.getId(), veiculoAtualizado.getMoeda());
 
         } else {
-            System.out.println("LOG: Atualizando preço do veículo sem conversão de moeda.");
+            log.debug("Updating vehicle price without currency conversion for id={}", veiculoDb.getId());
             veiculoAtualizado.setPreco(dadosParciais.getPreco());
             veiculoAtualizado.setMoeda(dadosParciais.getMoeda());
         }
@@ -114,15 +116,15 @@ public class Veiculo {
             veiculoAtualizado.setKilometragem(
                     dadosParciais.kilometragem
             );
-            System.out.println("LOG: Atualizando kilometragem por parametro recebido.");
+            log.debug("Updating vehicle mileage for id={}", veiculoDb.getId());
         }
 
         if (dadosParciais.getAtivo()) {
-                System.out.println("LOG: Atualizando status para parametro recebido.");
+                log.debug("Updating vehicle active status for id={} to={}", veiculoDb.getId(), true);
                 veiculoAtualizado.setAtivo(true);
         }
         else {
-                System.out.println("LOG: Atualizando status para parametro recebido.");
+                log.debug("Updating vehicle active status for id={} to={}", veiculoDb.getId(), false);
                 veiculoAtualizado.setAtivo(false);
         }
 
@@ -135,7 +137,7 @@ public class Veiculo {
         veiculoAtualizado.setAno(veiculoDb.getAno());
         veiculoAtualizado.setTipo(veiculoDb.getTipo());
 
-        System.out.println("LOG: Veículo atualizado: " + veiculoAtualizado.toString());
+        log.debug("Completed partial update for vehicle id={}", veiculoAtualizado.getId());
         return veiculoAtualizado;
 
     }

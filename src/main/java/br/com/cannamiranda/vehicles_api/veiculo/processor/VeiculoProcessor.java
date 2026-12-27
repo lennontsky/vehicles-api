@@ -9,6 +9,7 @@ import br.com.cannamiranda.vehicles_api.veiculo.repository.VeiculoRepository;
 import br.com.cannamiranda.vehicles_api.veiculo.service.ConversorMoedaService;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 
 
+@Slf4j
 @Service
 public class VeiculoProcessor {
 
@@ -38,7 +40,7 @@ public class VeiculoProcessor {
             return ResponseEntity.ok(veiculoOptional.get());
         } else {
             String msg = "Veículo com ID " + id + " não encontrado.";
-            System.out.println("LOG: " + msg);
+            log.warn("Vehicle lookup failed: {}", msg);
            throw new VeiculoInexistente(msg);
         }
     }
@@ -46,7 +48,7 @@ public class VeiculoProcessor {
 
     public ResponseEntity<Page<List<Veiculo>>> buscarVeiculos(@Parameter(hidden = true) Pageable pageable, Map<String, String> filtros) {
 
-        System.out.println("LOG: Filtros recebidos - " + filtros);
+        log.debug("Searching vehicles with filters: {}", filtros);
 
         if( filtros != null && filtros.containsKey("valorMinimo") && filtros.containsKey("valorMaximo")) {
             Double valorMinimo = Double.valueOf(filtros.get("valorMinimo"));
@@ -68,7 +70,7 @@ public class VeiculoProcessor {
         Veiculo veiculoDB = buscarVeiculoNoBanco(veiculo.getId());
 
         if (veiculoDB == null) {
-            System.out.println("LOG: Veículo nao encontrado no banco de dados: " + veiculo.getId());
+            log.warn("Vehicle not found for full update: id={}", veiculo.getId());
             return ResponseEntity.notFound().build();
         }
         else {
@@ -79,8 +81,7 @@ public class VeiculoProcessor {
                 veiculo.setUltimaAtualizacao(LocalDateTime.now());
             }
 
-            System.out.println("LOG: Atualizando veículo ID " + veiculo.getId() + " no banco de dados.");
-            System.out.println(veiculo);
+            log.info("Updating vehicle in database: id={}", veiculo.getId());
             repository.save(veiculo);
 
             return ResponseEntity.ok(veiculo);
@@ -116,7 +117,7 @@ public class VeiculoProcessor {
             veiculoExistente.setAtivo(false);
 
             repository.save(veiculoExistente);
-            System.out.println("LOG: Veículo com ID " + id + " desativado.");
+            log.info("Soft-deleted vehicle: id={}", id);
 
             return ResponseEntity.noContent().build();
 
@@ -158,7 +159,7 @@ public class VeiculoProcessor {
             return veiculoOptional.get();
         } else {
             String msg = "Veículo com ID " + id + " não encontrado.";
-            System.out.println("LOG: " + msg);
+            log.warn("Vehicle lookup failed: {}", msg);
             throw new VeiculoInexistente(msg);
         }
     }
