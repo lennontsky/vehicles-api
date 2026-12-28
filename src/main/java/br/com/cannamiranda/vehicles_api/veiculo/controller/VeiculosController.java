@@ -81,17 +81,17 @@ public class VeiculosController {
             @ApiResponse(responseCode = "201", description = "Veículo cadastrado com sucesso")
     })
     public ResponseEntity<Veiculo> adicionarVeiculo(@RequestBody @Valid DadosVeiculo dadosVeiculo, UriComponentsBuilder uriComponentsBuilder) {
-        var uri = uriComponentsBuilder.path("/veiculos/{id}").buildAndExpand(dadosVeiculo.placa()).toUri();
-
-        return processor.adicionarVeiculo(dadosVeiculo, uri);
+        Veiculo veiculoCriado = processor.adicionarVeiculo(dadosVeiculo);
+        var uri = uriComponentsBuilder.path("/veiculos/{id}").buildAndExpand(veiculoCriado.getId()).toUri();
+        return ResponseEntity.created(uri).body(veiculoCriado);
     }
 
 
     @PutMapping("/{id}")
     @Transactional
-    @Operation(summary = "Atualiza completamentr um veículo", description = "Atualiza todos campos de um veiculo existente.")
-    public ResponseEntity<Veiculo> atualizarVeiculoCompletamente(@RequestBody @Valid Veiculo veiculo) {
-        return processor.atualizarVeiculoCompleto(veiculo);
+    @Operation(summary = "Atualiza completamente um veículo", description = "Atualiza todos os campos de um veículo existente pelo ID.")
+    public ResponseEntity<Veiculo> atualizarVeiculoCompletamente(@PathVariable Long id, @RequestBody @Valid Veiculo veiculo) {
+        return processor.atualizarVeiculoCompleto(id, veiculo);
     }
 
     @PatchMapping
